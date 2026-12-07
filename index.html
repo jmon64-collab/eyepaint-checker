@@ -1,0 +1,1284 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="アイペイント確認">
+  <link id="appleTouchIcon" rel="apple-touch-icon" href="">
+  <link id="pwaManifest" rel="manifest" href="">
+  <title>アイペイント左右対称チェッカー | ガレージキット造形・塗装支援</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+      overscroll-behavior: none;
+    }
+    /* カスタムレンジスライダー */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: #334155;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #38bdf8;
+      border: 2px solid #0f172a;
+      margin-top: -5px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+      transition: transform 0.1s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+    /* チェッカーボード背景（透過・余白視認用） */
+    .canvas-bg {
+      background-color: #0b1120;
+      background-image:
+        linear-gradient(45deg, #111827 25%, transparent 25%),
+        linear-gradient(-45deg, #111827 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #111827 75%),
+        linear-gradient(-45deg, transparent 75%, #111827 75%);
+      background-size: 24px 24px;
+      background-position: 0 0, 0 12px, 12px -12px, -12px 0;
+    }
+    /* スクロールバー調整 */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col select-none">
+
+  <!-- ヘッダー -->
+  <header class="bg-slate-900/90 border-b border-slate-800 px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2 shrink-0 z-20">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-8 h-8 rounded-lg bg-sky-500/20 border border-sky-400/30 flex items-center justify-center text-sky-400 shrink-0">
+        <i data-lucide="scan-eye" class="w-5 h-5"></i>
+      </div>
+      <div class="min-w-0">
+        <h1 class="text-sm sm:text-base font-semibold tracking-tight truncate">アイペイント左右対称チェッカー</h1>
+        <p class="text-[11px] text-slate-400 hidden sm:block truncate">ガレージキット・フィギュアの瞳描き＆造形バランス確認</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <button id="btnUpload" type="button" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 active:bg-sky-700 text-white text-xs sm:text-sm font-medium transition cursor-pointer">
+        <i data-lucide="image-plus" class="w-4 h-4"></i>
+        <span>写真を開く</span>
+      </button>
+      <input id="fileInput" type="file" accept="image/*" class="hidden">
+
+      <button id="btnCamera" type="button" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs sm:text-sm font-medium transition cursor-pointer" title="カメラ映像をリアルタイム表示">
+        <i data-lucide="video" class="w-4 h-4"></i>
+        <span id="btnCameraLabel" class="hidden md:inline">ライブカメラ</span>
+      </button>
+
+      <button id="btnSample" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs sm:text-sm transition cursor-pointer" title="テスト用サンプルを表示">
+        <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
+        <span class="hidden lg:inline">サンプル</span>
+      </button>
+
+      <button id="btnDownload" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs sm:text-sm transition cursor-pointer" title="現在の確認画像を保存">
+        <i data-lucide="download" class="w-4 h-4"></i>
+        <span class="hidden lg:inline">保存</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- メインコンテンツ -->
+  <main class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+
+    <!-- 左/中央：キャンバス表示エリア -->
+    <section class="relative flex-1 flex flex-col min-h-[340px] sm:min-h-[420px] lg:min-h-0 overflow-hidden">
+
+      <!-- クイック比較バー（キャンバス上部フローティング） -->
+      <div class="bg-slate-900/95 border-b border-slate-800 px-3 py-2 flex flex-wrap items-center justify-between gap-2 z-10">
+        <!-- 比較モード切替 -->
+        <div class="flex items-center gap-1 overflow-x-auto custom-scroll pb-0.5 sm:pb-0" role="tablist" aria-label="比較モード">
+          <button type="button" data-mode="normal" class="mode-btn px-2.5 py-1.5 rounded-md text-xs font-medium transition whitespace-nowrap cursor-pointer">通常</button>
+          <button type="button" data-mode="flip" class="mode-btn px-2.5 py-1.5 rounded-md text-xs font-medium transition whitespace-nowrap cursor-pointer">左右反転</button>
+          <button type="button" data-mode="overlay" class="mode-btn px-2.5 py-1.5 rounded-md text-xs font-medium transition whitespace-nowrap cursor-pointer">半透明重ね</button>
+          <button type="button" data-mode="diff" class="mode-btn px-2.5 py-1.5 rounded-md text-xs font-medium transition whitespace-nowrap cursor-pointer">差分強調</button>
+          <button type="button" data-mode="mirror-left" class="mode-btn px-2.5 py-1.5 rounded-md text-xs font-medium transition whitespace-nowrap cursor-pointer">左顔ミラー</button>
+          <button type="button" data-mode="mirror-right" class="mode-btn px-2.5 py-1.5 rounded-md text-xs font-medium transition whitespace-nowrap cursor-pointer">右顔ミラー</button>
+        </div>
+
+        <!-- ワンタッチ反転（長押し・クリック）＆マーカー -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btnHoldFlip" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-indigo-300 text-xs font-medium transition cursor-pointer" title="押している間だけ左右反転（Spaceキーでも可）">
+            <i data-lucide="flip-horizontal-2" class="w-3.5 h-3.5"></i>
+            <span>長押し反転</span>
+          </button>
+          <button id="btnMarkerMode" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-medium transition cursor-pointer" title="クリックした位置と対称位置に基準点を打つ">
+            <i data-lucide="crosshair" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">対称点</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- キャンバス本体コンテナ -->
+      <div id="canvasContainer" class="relative flex-1 canvas-bg overflow-hidden flex items-center justify-center touch-none">
+        <canvas id="mainCanvas" class="block w-full h-full cursor-grab active:cursor-grabbing"></canvas>
+
+        <!-- ドラッグ＆ドロップ案内オーバーレイ（ドロップ時） -->
+        <div id="dropOverlay" class="hidden absolute inset-0 bg-sky-950/80 border-2 border-dashed border-sky-400 flex flex-col items-center justify-center gap-2 pointer-events-none z-20">
+          <i data-lucide="upload-cloud" class="w-12 h-12 text-sky-300"></i>
+          <p class="text-base font-semibold text-sky-100">ここに写真をドロップして読み込み</p>
+        </div>
+
+        <!-- 左上ステータスバッジ -->
+        <div class="absolute top-3 left-3 flex flex-col gap-1.5 pointer-events-none">
+          <div id="modeBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/80 border border-slate-700/80 backdrop-blur-sm text-[11px] font-medium text-slate-200">
+            <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+            <span id="modeBadgeText">通常表示</span>
+          </div>
+          <div id="markerHintBadge" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-950/85 border border-amber-500/40 backdrop-blur-sm text-[11px] text-amber-200">
+            <i data-lucide="crosshair" class="w-3 h-3"></i>
+            <span>画像をクリックで対称マーカー配置</span>
+          </div>
+        </div>
+
+        <!-- ライブカメラ操作バー（稼働中のみ表示） -->
+        <div id="liveCameraBar" class="hidden absolute top-3 right-3 flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-rose-500/40 backdrop-blur-sm shadow-lg z-10">
+          <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-rose-300 pr-1">
+            <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
+            LIVE
+          </span>
+          <button id="btnSwitchCamera" type="button" class="px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 flex items-center gap-1 cursor-pointer" title="前後カメラ切替">
+            <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+            <span class="hidden sm:inline">切替</span>
+          </button>
+          <button id="btnFreezeCamera" type="button" class="px-2 py-1 rounded-md bg-sky-600 hover:bg-sky-500 text-[11px] font-medium text-white flex items-center gap-1 cursor-pointer" title="現在の映像を静止画として固定">
+            <i data-lucide="aperture" class="w-3 h-3"></i>
+            <span>静止画で固定</span>
+          </button>
+          <button id="btnStopCamera" type="button" class="px-2 py-1 rounded-md bg-slate-800 hover:bg-rose-600/80 text-[11px] text-slate-300 hover:text-white cursor-pointer" title="ライブカメラ終了">
+            <i data-lucide="square" class="w-3 h-3"></i>
+          </button>
+        </div>
+
+        <!-- 右下操作ヒント -->
+        <div class="hidden sm:flex absolute bottom-3 right-3 items-center gap-2 px-2.5 py-1 rounded-md bg-slate-900/75 border border-slate-800 text-[11px] text-slate-400 pointer-events-none">
+          <span>ドラッグ: 移動</span>
+          <span>•</span>
+          <span>ホイール: 拡大縮小</span>
+          <span>•</span>
+          <span>Space: 長押し反転</span>
+        </div>
+      </div>
+
+      <!-- オーバーレイ透明度スライダー（半透明重ねモード時のみ表示） -->
+      <div id="overlayBar" class="hidden bg-slate-900/95 border-t border-slate-800 px-4 py-2 flex items-center gap-3">
+        <span class="text-xs font-medium text-sky-300 whitespace-nowrap">反転画像の透明度</span>
+        <input id="rangeOverlayAlpha" type="range" min="0" max="100" value="50" class="flex-1">
+        <span id="valOverlayAlpha" class="text-xs font-mono text-slate-300 w-10 text-right">50%</span>
+      </div>
+    </section>
+
+    <!-- 右/下：コントロールパネル -->
+    <aside class="w-full lg:w-80 xl:w-88 bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-800 flex flex-col shrink-0 max-h-[42vh] lg:max-h-none overflow-y-auto custom-scroll">
+      <div class="p-3.5 sm:p-4 space-y-5">
+
+        <!-- 1. 位置・傾き補正（アライメント） -->
+        <section class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+              <i data-lucide="compass" class="w-3.5 h-3.5 text-sky-400"></i>
+              傾き・中心合わせ
+            </h2>
+            <button id="btnResetTransform" type="button" class="text-[11px] text-sky-400 hover:text-sky-300 transition cursor-pointer">リセット</button>
+          </div>
+
+          <!-- 回転 -->
+          <div class="bg-slate-950/60 border border-slate-800/80 rounded-lg p-2.5 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-slate-300">傾き補正 (回転)</span>
+              <span id="valRotation" class="font-mono text-sky-300">0.0°</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button id="btnRot90Left" type="button" class="inline-flex items-center justify-center gap-1 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-medium text-slate-200 cursor-pointer" title="左に90°回転">
+                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                <span>左90°</span>
+              </button>
+              <button id="btnRot90Right" type="button" class="inline-flex items-center justify-center gap-1 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-medium text-slate-200 cursor-pointer" title="右に90°回転">
+                <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+                <span>右90°</span>
+              </button>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btnRotMinus" type="button" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs font-mono text-slate-200 cursor-pointer" title="-0.5°">-0.5</button>
+              <input id="rangeRotation" type="range" min="-45" max="45" step="0.1" value="0" class="flex-1">
+              <button id="btnRotPlus" type="button" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs font-mono text-slate-200 cursor-pointer" title="+0.5°">+0.5</button>
+            </div>
+          </div>
+
+          <!-- 拡大率 -->
+          <div class="bg-slate-950/60 border border-slate-800/80 rounded-lg p-2.5 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-slate-300">拡大縮小</span>
+              <span id="valZoom" class="font-mono text-sky-300">100%</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btnZoomOut" type="button" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 cursor-pointer" title="縮小">-</button>
+              <input id="rangeZoom" type="range" min="30" max="400" step="1" value="100" class="flex-1">
+              <button id="btnZoomIn" type="button" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 cursor-pointer" title="拡大">+</button>
+            </div>
+          </div>
+
+          <!-- 水平移動微調整 -->
+          <div class="bg-slate-950/60 border border-slate-800/80 rounded-lg p-2.5 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-slate-300">左右微調整 (鼻筋を中心線へ)</span>
+              <button id="btnCenterX" type="button" class="text-[11px] text-slate-400 hover:text-slate-200 cursor-pointer">中央へ</button>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button type="button" data-nudge="-10" class="nudge-x-btn py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-mono cursor-pointer">←10px</button>
+              <button type="button" data-nudge="-1" class="nudge-x-btn py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-mono cursor-pointer">←1px</button>
+              <button type="button" data-nudge="1" class="nudge-x-btn py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-mono cursor-pointer">1px→</button>
+              <button type="button" data-nudge="10" class="nudge-x-btn py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-mono cursor-pointer">10px→</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. ガイド線・水平チェック -->
+        <section class="space-y-3 border-t border-slate-800 pt-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+              <i data-lucide="grid-3x3" class="w-3.5 h-3.5 text-emerald-400"></i>
+              ガイド線・水平チェック
+            </h2>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <label class="flex items-center justify-between bg-slate-950/60 border border-slate-800/80 rounded-lg px-2.5 py-2 cursor-pointer">
+              <span class="text-xs text-slate-200">中心線</span>
+              <input id="chkCenterLine" type="checkbox" checked class="accent-sky-500 w-4 h-4 cursor-pointer">
+            </label>
+            <label class="flex items-center justify-between bg-slate-950/60 border border-slate-800/80 rounded-lg px-2.5 py-2 cursor-pointer">
+              <span class="text-xs text-slate-200">方眼グリッド</span>
+              <input id="chkGrid" type="checkbox" checked class="accent-sky-500 w-4 h-4 cursor-pointer">
+            </label>
+          </div>
+
+          <!-- 水平基準ライン（目の高さ用） -->
+          <div class="bg-slate-950/60 border border-slate-800/80 rounded-lg p-2.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
+                <input id="chkHorizon" type="checkbox" checked class="accent-emerald-500 w-4 h-4 cursor-pointer">
+                <span>水平基準線（目頭・瞳高さ）</span>
+              </label>
+              <span id="valHorizonY" class="text-[11px] font-mono text-emerald-300">50%</span>
+            </div>
+            <input id="rangeHorizonY" type="range" min="10" max="90" step="0.5" value="50" class="w-full">
+          </div>
+
+          <!-- グリッド色・間隔 -->
+          <div class="bg-slate-950/60 border border-slate-800/80 rounded-lg p-2.5 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-slate-300">グリッド間隔 / 色</span>
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-gcolor="#38bdf8" class="gcolor-btn w-4 h-4 rounded-full bg-sky-400 ring-2 ring-white cursor-pointer" title="シアン"></button>
+                <button type="button" data-gcolor="#f43f5e" class="gcolor-btn w-4 h-4 rounded-full bg-rose-500 cursor-pointer" title="マゼンタ/赤"></button>
+                <button type="button" data-gcolor="#34d399" class="gcolor-btn w-4 h-4 rounded-full bg-emerald-400 cursor-pointer" title="グリーン"></button>
+                <button type="button" data-gcolor="#ffffff" class="gcolor-btn w-4 h-4 rounded-full bg-white cursor-pointer" title="白"></button>
+              </div>
+            </div>
+            <input id="rangeGridSize" type="range" min="20" max="120" step="5" value="48" class="w-full">
+          </div>
+        </section>
+
+        <!-- 3. 画質・色調補助 & 対称マーカー -->
+        <section class="space-y-3 border-t border-slate-800 pt-4">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+            <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-amber-400"></i>
+            視認性補助・マーカー
+          </h2>
+
+          <div class="grid grid-cols-2 gap-2">
+            <label class="flex items-center justify-between bg-slate-950/60 border border-slate-800/80 rounded-lg px-2.5 py-2 cursor-pointer">
+              <span class="text-xs text-slate-200">モノクロ化</span>
+              <input id="chkGrayscale" type="checkbox" class="accent-sky-500 w-4 h-4 cursor-pointer">
+            </label>
+            <label class="flex items-center justify-between bg-slate-950/60 border border-slate-800/80 rounded-lg px-2.5 py-2 cursor-pointer">
+              <span class="text-xs text-slate-200">コントラスト強</span>
+              <input id="chkContrast" type="checkbox" class="accent-sky-500 w-4 h-4 cursor-pointer">
+            </label>
+          </div>
+
+          <div class="bg-slate-950/60 border border-slate-800/80 rounded-lg p-2.5 flex items-center justify-between gap-2">
+            <div class="text-xs text-slate-300">
+              <span>対称点マーカー: </span>
+              <span id="valMarkerCount" class="font-mono text-amber-300">0組</span>
+            </div>
+            <button id="btnClearMarkers" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300 transition cursor-pointer">全消去</button>
+          </div>
+        </section>
+
+      </div>
+    </aside>
+  </main>
+
+  <!-- ライブカメラ用非表示ビデオ要素 -->
+  <video id="liveVideo" autoplay playsinline muted class="hidden"></video>
+
+  <!-- トースト通知 -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-xs sm:text-sm text-slate-100 shadow-xl flex items-center gap-2 pointer-events-none">
+    <i data-lucide="info" class="w-4 h-4 text-sky-400 shrink-0"></i>
+    <span id="toastText"></span>
+  </div>
+
+  <script>
+    (() => {
+      // 状態管理
+      const state = {
+        img: null,
+        mode: 'normal', // 'normal' | 'flip' | 'overlay' | 'diff' | 'mirror-left' | 'mirror-right'
+        holdFlip: false,
+        overlayAlpha: 0.5,
+        baseRotation: 0, // 90度単位の回転
+        rotation: 0, // 微調整角度 (degree)
+        zoom: 1.0,
+        panX: 0,
+        panY: 0,
+        showCenterLine: true,
+        showGrid: true,
+        gridSize: 48,
+        gridColor: '#38bdf8',
+        showHorizon: true,
+        horizonYRatio: 0.5,
+        grayscale: false,
+        highContrast: false,
+        markerMode: false,
+        markers: [], // { nx, ny } キャンバス中心からの相対オフセット（スケール前基準ではなく画像上座標で保持）
+        isDragging: false,
+        dragStartX: 0,
+        dragStartY: 0,
+        startPanX: 0,
+        startPanY: 0,
+        facingMode: 'environment',
+        cameraStream: null,
+        isLiveCamera: false,
+        liveRafId: null
+      };
+
+      // DOM要素
+      const canvas = document.getElementById('mainCanvas');
+      const ctx = canvas.getContext('2d');
+      const canvasContainer = document.getElementById('canvasContainer');
+      const fileInput = document.getElementById('fileInput');
+      const dropOverlay = document.getElementById('dropOverlay');
+      const overlayBar = document.getElementById('overlayBar');
+      const modeBadgeText = document.getElementById('modeBadgeText');
+      const markerHintBadge = document.getElementById('markerHintBadge');
+
+      const rangeRotation = document.getElementById('rangeRotation');
+      const valRotation = document.getElementById('valRotation');
+      const rangeZoom = document.getElementById('rangeZoom');
+      const valZoom = document.getElementById('valZoom');
+      const rangeOverlayAlpha = document.getElementById('rangeOverlayAlpha');
+      const valOverlayAlpha = document.getElementById('valOverlayAlpha');
+      const rangeHorizonY = document.getElementById('rangeHorizonY');
+      const valHorizonY = document.getElementById('valHorizonY');
+      const rangeGridSize = document.getElementById('rangeGridSize');
+
+      const chkCenterLine = document.getElementById('chkCenterLine');
+      const chkGrid = document.getElementById('chkGrid');
+      const chkHorizon = document.getElementById('chkHorizon');
+      const chkGrayscale = document.getElementById('chkGrayscale');
+      const chkContrast = document.getElementById('chkContrast');
+
+      const btnMarkerMode = document.getElementById('btnMarkerMode');
+      const valMarkerCount = document.getElementById('valMarkerCount');
+
+      const liveVideo = document.getElementById('liveVideo');
+      const liveCameraBar = document.getElementById('liveCameraBar');
+      const btnCamera = document.getElementById('btnCamera');
+      const btnCameraLabel = document.getElementById('btnCameraLabel');
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const toast = document.getElementById('toast');
+        const toastText = document.getElementById('toastText');
+        toastText.textContent = msg;
+        toast.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.add('hidden');
+        }, 2800);
+      }
+
+      // テスト用ガレージキット顔パーツサンプル画像を生成（初回起動時に即体験できるように）
+      function createSampleKitImage() {
+        const off = document.createElement('canvas');
+        off.width = 800;
+        off.height = 800;
+        const c = off.getContext('2d');
+
+        // 背景
+        c.fillStyle = '#1e293b';
+        c.fillRect(0, 0, 800, 800);
+
+        // レジンキャスト風の肌色ベース
+        c.save();
+        c.translate(400, 410);
+
+        // 首
+        c.fillStyle = '#f5d7c4';
+        c.beginPath();
+        c.roundRect(-65, 180, 130, 160, 20);
+        c.fill();
+
+        // 顔の輪郭
+        const faceGrad = c.createRadialGradient(0, -30, 40, 0, 0, 280);
+        faceGrad.addColorStop(0, '#fde6d8');
+        faceGrad.addColorStop(0.8, '#f5d3be');
+        faceGrad.addColorStop(1, '#e4baa2');
+        c.fillStyle = faceGrad;
+        c.beginPath();
+        c.moveTo(-190, -140);
+        c.bezierCurveTo(-200, 50, -140, 210, 0, 245);
+        c.bezierCurveTo(140, 210, 200, 50, 190, -140);
+        c.bezierCurveTo(180, -280, -180, -280, -190, -140);
+        c.closePath();
+        c.fill();
+        c.strokeStyle = '#d4a38a';
+        c.lineWidth = 2;
+        c.stroke();
+
+        // 鼻（中央の微妙な影）
+        c.fillStyle = '#ddb099';
+        c.beginPath();
+        c.moveTo(-4, 28);
+        c.lineTo(4, 38);
+        c.lineTo(-2, 42);
+        c.closePath();
+        c.fill();
+
+        // 口
+        c.strokeStyle = '#c97b74';
+        c.lineWidth = 3;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(-26, 118);
+        c.quadraticCurveTo(0, 128, 26, 118);
+        c.stroke();
+
+        // 瞳を描画するヘルパー（練習用に右目をほんの少しだけズレた状態にして左右差チェックを体感できるようにする）
+        function drawEye(cx, cy, isRight) {
+          c.save();
+          c.translate(cx, cy);
+          if (!isRight) {
+            c.scale(-1, 1);
+          }
+
+          // 白目
+          c.fillStyle = '#ffffff';
+          c.beginPath();
+          c.ellipse(0, 0, 48, 34, 0, 0, Math.PI * 2);
+          c.fill();
+
+          // 上まぶたのアイライン
+          c.strokeStyle = '#2c1e28';
+          c.lineWidth = 7;
+          c.lineCap = 'round';
+          c.beginPath();
+          c.moveTo(-52, 2);
+          c.bezierCurveTo(-30, -38, 26, -38, 54, -4);
+          c.stroke();
+
+          // まつ毛ハネ
+          c.lineWidth = 4;
+          c.beginPath();
+          c.moveTo(46, -12);
+          c.lineTo(60, -22);
+          c.stroke();
+
+          // 二重線
+          c.strokeStyle = '#a87b6d';
+          c.lineWidth = 2;
+          c.beginPath();
+          c.moveTo(-40, -24);
+          c.quadraticCurveTo(0, -48, 44, -26);
+          c.stroke();
+
+          // 虹彩
+          const irisGrad = c.createLinearGradient(0, -26, 0, 28);
+          irisGrad.addColorStop(0, '#1e3a8a');
+          irisGrad.addColorStop(0.55, '#2563eb');
+          irisGrad.addColorStop(1, '#60a5fa');
+          c.fillStyle = irisGrad;
+          c.beginPath();
+          c.ellipse(0, 2, 26, 29, 0, 0, Math.PI * 2);
+          c.fill();
+
+          // 瞳孔
+          c.fillStyle = '#0f172a';
+          c.beginPath();
+          c.ellipse(0, 2, 10, 12, 0, 0, Math.PI * 2);
+          c.fill();
+
+          // ハイライト
+          c.fillStyle = '#ffffff';
+          c.beginPath();
+          c.arc(-10, -11, 7, 0, Math.PI * 2);
+          c.fill();
+          c.beginPath();
+          c.arc(10, 14, 3.5, 0, Math.PI * 2);
+          c.fill();
+
+          // 眉
+          c.strokeStyle = '#5c3c31';
+          c.lineWidth = 4;
+          c.beginPath();
+          c.moveTo(-44, -56);
+          c.quadraticCurveTo(4, -68, 46, -52);
+          c.stroke();
+
+          c.restore();
+        }
+
+        // 左側の目（基準）
+        drawEye(-94, -24, false);
+        // 右側の目（意図的に少しだけ上・外側にズレを再現）
+        drawEye(98, -30, true);
+
+        c.restore();
+
+        const img = new Image();
+        img.onload = () => {
+          state.img = img;
+          fitImageToCanvas();
+          render();
+        };
+        img.src = off.toDataURL('image/png');
+      }
+
+      // キャンバスサイズをコンテナに合わせる
+      function resizeCanvas() {
+        const rect = canvasContainer.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        render();
+      }
+
+      // 映像・画像をキャンバスにフィットさせる初期倍率計算
+      function fitSourceToCanvas(srcW, srcH) {
+        if (!srcW || !srcH) return;
+        const rect = canvasContainer.getBoundingClientRect();
+        const w = rect.width || 600;
+        const h = rect.height || 500;
+        const scaleX = (w * 0.85) / srcW;
+        const scaleY = (h * 0.85) / srcH;
+        state.zoom = Math.min(scaleX, scaleY, 1.5);
+        state.zoom = Math.max(0.3, Math.min(4.0, state.zoom));
+        state.panX = 0;
+        state.panY = 0;
+        state.baseRotation = 0;
+        state.rotation = 0;
+        syncControlsUI();
+      }
+
+      function fitImageToCanvas() {
+        if (state.isLiveCamera && liveVideo.videoWidth > 0) {
+          fitSourceToCanvas(liveVideo.videoWidth, liveVideo.videoHeight);
+        } else if (state.img) {
+          fitSourceToCanvas(state.img.width, state.img.height);
+        }
+      }
+
+      // UIスライダーと状態同期
+      function syncControlsUI() {
+        rangeRotation.value = state.rotation.toFixed(1);
+        valRotation.textContent = `${(state.baseRotation + state.rotation).toFixed(1)}°`;
+        const zoomPct = Math.round(state.zoom * 100);
+        rangeZoom.value = Math.min(400, Math.max(30, zoomPct));
+        valZoom.textContent = `${zoomPct}%`;
+        valOverlayAlpha.textContent = `${Math.round(state.overlayAlpha * 100)}%`;
+        valHorizonY.textContent = `${Number(state.horizonYRatio * 100).toFixed(0)}%`;
+        valMarkerCount.textContent = `${state.markers.length}組`;
+      }
+
+      // オフスクリーンキャンバス（変換済み元画像を生成して左右比較を正確に行う）
+      const workCanvas = document.createElement('canvas');
+      const workCtx = workCanvas.getContext('2d');
+      const flipCanvas = document.createElement('canvas');
+      const flipCtx = flipCanvas.getContext('2d');
+
+      function render() {
+        const rect = canvasContainer.getBoundingClientRect();
+        const w = rect.width;
+        const h = rect.height;
+        if (w <= 0 || h <= 0) return;
+
+        ctx.clearRect(0, 0, w, h);
+
+        const hasLive = state.isLiveCamera && liveVideo.readyState >= 2 && liveVideo.videoWidth > 0;
+        const source = hasLive ? liveVideo : state.img;
+        if (!source) return;
+        const srcW = hasLive ? liveVideo.videoWidth : state.img.width;
+        const srcH = hasLive ? liveVideo.videoHeight : state.img.height;
+
+        // 論理サイズでオフスクリーンを用意
+        if (workCanvas.width !== Math.floor(w) || workCanvas.height !== Math.floor(h)) {
+          workCanvas.width = Math.floor(w);
+          workCanvas.height = Math.floor(h);
+          flipCanvas.width = Math.floor(w);
+          flipCanvas.height = Math.floor(h);
+        }
+
+        // フィルター文字列
+        const filters = [];
+        if (state.grayscale) filters.push('grayscale(100%)');
+        if (state.highContrast) filters.push('contrast(140%)');
+        const filterStr = filters.length ? filters.join(' ') : 'none';
+
+        // 1. workCanvas に通常位置・回転・ズームの画像/映像を描画
+        workCtx.clearRect(0, 0, workCanvas.width, workCanvas.height);
+        workCtx.save();
+        workCtx.filter = filterStr;
+        workCtx.translate(workCanvas.width / 2 + state.panX, workCanvas.height / 2 + state.panY);
+        workCtx.rotate(((state.baseRotation + state.rotation) * Math.PI) / 180);
+        workCtx.scale(state.zoom, state.zoom);
+        workCtx.drawImage(source, -srcW / 2, -srcH / 2);
+        workCtx.restore();
+
+        // 2. flipCanvas にキャンバス中心軸（w/2）で左右反転した画像を描画
+        flipCtx.clearRect(0, 0, flipCanvas.width, flipCanvas.height);
+        flipCtx.save();
+        flipCtx.translate(flipCanvas.width, 0);
+        flipCtx.scale(-1, 1);
+        flipCtx.drawImage(workCanvas, 0, 0);
+        flipCtx.restore();
+
+        // 3. 選択中のモードに応じてメインキャンバスに合成
+        const effectiveMode = state.holdFlip ? 'flip' : state.mode;
+
+        if (effectiveMode === 'normal') {
+          ctx.drawImage(workCanvas, 0, 0, w, h);
+        } else if (effectiveMode === 'flip') {
+          ctx.drawImage(flipCanvas, 0, 0, w, h);
+        } else if (effectiveMode === 'overlay') {
+          ctx.drawImage(workCanvas, 0, 0, w, h);
+          ctx.save();
+          ctx.globalAlpha = state.overlayAlpha;
+          ctx.drawImage(flipCanvas, 0, 0, w, h);
+          ctx.restore();
+        } else if (effectiveMode === 'diff') {
+          ctx.drawImage(workCanvas, 0, 0, w, h);
+          ctx.save();
+          ctx.globalCompositeOperation = 'difference';
+          ctx.drawImage(flipCanvas, 0, 0, w, h);
+          ctx.restore();
+        } else if (effectiveMode === 'mirror-left') {
+          const halfW = w / 2;
+          // 左半分は通常
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(0, 0, halfW, h);
+          ctx.clip();
+          ctx.drawImage(workCanvas, 0, 0, w, h);
+          ctx.restore();
+          // 右半分は左側の反転
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(halfW, 0, halfW, h);
+          ctx.clip();
+          ctx.drawImage(flipCanvas, 0, 0, w, h);
+          ctx.restore();
+        } else if (effectiveMode === 'mirror-right') {
+          const halfW = w / 2;
+          // 左半分は右側の反転
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(0, 0, halfW, h);
+          ctx.clip();
+          ctx.drawImage(flipCanvas, 0, 0, w, h);
+          ctx.restore();
+          // 右半分は通常
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(halfW, 0, halfW, h);
+          ctx.clip();
+          ctx.drawImage(workCanvas, 0, 0, w, h);
+          ctx.restore();
+        }
+
+        // 4. ガイド線・グリッド描画
+        drawGuides(w, h, effectiveMode);
+
+        // 5. 対称点マーカー描画
+        drawMarkers(w, h);
+      }
+
+      function drawGuides(w, h, effectiveMode) {
+        const cx = w / 2;
+        const cy = h / 2;
+
+        // 方眼グリッド
+        if (state.showGrid) {
+          const step = state.gridSize;
+          ctx.save();
+          ctx.strokeStyle = state.gridColor;
+          ctx.globalAlpha = 0.22;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+
+          // 中心から左右に展開して対称性を保つ
+          for (let x = cx + step; x < w; x += step) {
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, h);
+          }
+          for (let x = cx - step; x > 0; x -= step) {
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, h);
+          }
+          for (let y = cy; y < h; y += step) {
+            ctx.moveTo(0, y);
+            ctx.lineTo(w, y);
+          }
+          for (let y = cy - step; y > 0; y -= step) {
+            ctx.moveTo(0, y);
+            ctx.lineTo(w, y);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 中心縦線（対称軸）
+        if (state.showCenterLine || effectiveMode === 'mirror-left' || effectiveMode === 'mirror-right') {
+          ctx.save();
+          ctx.strokeStyle = state.gridColor;
+          ctx.globalAlpha = 0.85;
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.moveTo(cx, 0);
+          ctx.lineTo(cx, h);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 水平基準線（目の高さチェック用）
+        if (state.showHorizon) {
+          const hy = h * state.horizonYRatio;
+          ctx.save();
+          ctx.strokeStyle = '#34d399';
+          ctx.globalAlpha = 0.85;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(0, hy);
+          ctx.lineTo(w, hy);
+          ctx.stroke();
+
+          // ラベル
+          ctx.fillStyle = '#34d399';
+          ctx.font = '11px sans-serif';
+          ctx.fillText('水平基準線', 10, hy - 6);
+          ctx.restore();
+        }
+      }
+
+      function drawMarkers(w, h) {
+        if (!state.markers.length) return;
+        const cx = w / 2;
+
+        state.markers.forEach((m, idx) => {
+          const x1 = cx + m.dx;
+          const x2 = cx - m.dx;
+          const y = m.y;
+
+          // 左右を結ぶ補助線
+          ctx.save();
+          ctx.strokeStyle = '#fbbf24';
+          ctx.globalAlpha = 0.6;
+          ctx.lineWidth = 1;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.moveTo(x1, y);
+          ctx.lineTo(x2, y);
+          ctx.stroke();
+          ctx.restore();
+
+          // 点1（クリック側）と点2（ミラー側）
+          [x1, x2].forEach((px, side) => {
+            ctx.save();
+            ctx.strokeStyle = side === 0 ? '#f59e0b' : '#38bdf8';
+            ctx.fillStyle = side === 0 ? '#f59e0b' : '#38bdf8';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(px, y, 5, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(px, y, 1.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.font = 'bold 10px monospace';
+            ctx.fillText(`${idx + 1}`, px + 7, y - 6);
+            ctx.restore();
+          });
+        });
+      }
+
+      // モード切替UI更新
+      const modeLabels = {
+        'normal': '通常表示',
+        'flip': '左右反転',
+        'overlay': '半透明重ね比較',
+        'diff': '差分ハイライト（ズレが明るく表示）',
+        'mirror-left': '左顔ミラー（左を右へコピー）',
+        'mirror-right': '右顔ミラー（右を左へコピー）'
+      };
+
+      function setMode(newMode) {
+        state.mode = newMode;
+        document.querySelectorAll('.mode-btn').forEach((btn) => {
+          const active = btn.dataset.mode === newMode;
+          btn.classList.toggle('bg-sky-600', active);
+          btn.classList.toggle('text-white', active);
+          btn.classList.toggle('bg-slate-800', !active);
+          btn.classList.toggle('text-slate-300', !active);
+          btn.classList.toggle('hover:bg-slate-700', !active);
+        });
+        overlayBar.classList.toggle('hidden', newMode !== 'overlay');
+        modeBadgeText.textContent = state.holdFlip ? '一時反転中 (Space)' : modeLabels[newMode];
+        render();
+      }
+
+      document.querySelectorAll('.mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => setMode(btn.dataset.mode));
+      });
+
+      // 長押し反転ボタン
+      const btnHoldFlip = document.getElementById('btnHoldFlip');
+      function startHoldFlip() {
+        state.holdFlip = true;
+        modeBadgeText.textContent = '一時反転中';
+        btnHoldFlip.classList.add('bg-indigo-600', 'text-white');
+        render();
+      }
+      function endHoldFlip() {
+        if (!state.holdFlip) return;
+        state.holdFlip = false;
+        modeBadgeText.textContent = modeLabels[state.mode];
+        btnHoldFlip.classList.remove('bg-indigo-600', 'text-white');
+        render();
+      }
+      btnHoldFlip.addEventListener('mousedown', startHoldFlip);
+      btnHoldFlip.addEventListener('touchstart', (e) => { e.preventDefault(); startHoldFlip(); });
+      window.addEventListener('mouseup', endHoldFlip);
+      window.addEventListener('touchend', endHoldFlip);
+
+      // キーボードショートカット
+      window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT') return;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          if (!state.holdFlip) startHoldFlip();
+        } else if (e.key === 'g' || e.key === 'G') {
+          state.showGrid = !state.showGrid;
+          chkGrid.checked = state.showGrid;
+          render();
+        }
+      });
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space') endHoldFlip();
+      });
+
+      // 対称マーカーモード
+      btnMarkerMode.addEventListener('click', () => {
+        state.markerMode = !state.markerMode;
+        btnMarkerMode.classList.toggle('bg-amber-600', state.markerMode);
+        btnMarkerMode.classList.toggle('text-white', state.markerMode);
+        btnMarkerMode.classList.toggle('border-amber-500', state.markerMode);
+        markerHintBadge.classList.toggle('hidden', !state.markerMode);
+        canvas.style.cursor = state.markerMode ? 'crosshair' : 'grab';
+      });
+
+      document.getElementById('btnClearMarkers').addEventListener('click', () => {
+        state.markers = [];
+        syncControlsUI();
+        render();
+      });
+
+      // キャンバスのポインター操作（パン or マーカー配置）
+      canvas.addEventListener('pointerdown', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+
+        if (state.markerMode) {
+          const dx = x - rect.width / 2;
+          state.markers.push({ dx, y });
+          syncControlsUI();
+          render();
+          return;
+        }
+
+        state.isDragging = true;
+        state.dragStartX = e.clientX;
+        state.dragStartY = e.clientY;
+        state.startPanX = state.panX;
+        state.startPanY = state.panY;
+        canvas.setPointerCapture(e.pointerId);
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (!state.isDragging) return;
+        state.panX = state.startPanX + (e.clientX - state.dragStartX);
+        state.panY = state.startPanY + (e.clientY - state.dragStartY);
+        render();
+      });
+
+      canvas.addEventListener('pointerup', (e) => {
+        if (state.isDragging) {
+          state.isDragging = false;
+          try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+        }
+      });
+
+      // ホイールズーム
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.06 : 0.94;
+        state.zoom = Math.max(0.3, Math.min(4.0, state.zoom * factor));
+        syncControlsUI();
+        render();
+      }, { passive: false });
+
+      // スライダー・ボタン操作
+      rangeRotation.addEventListener('input', (e) => {
+        state.rotation = parseFloat(e.target.value) || 0;
+        syncControlsUI();
+        render();
+      });
+      document.getElementById('btnRotMinus').addEventListener('click', () => {
+        state.rotation = Math.max(-45, +(state.rotation - 0.5).toFixed(1));
+        syncControlsUI();
+        render();
+      });
+      document.getElementById('btnRotPlus').addEventListener('click', () => {
+        state.rotation = Math.min(45, +(state.rotation + 0.5).toFixed(1));
+        syncControlsUI();
+        render();
+      });
+      document.getElementById('btnRot90Left').addEventListener('click', () => {
+        state.baseRotation = (state.baseRotation - 90 + 360) % 360;
+        syncControlsUI();
+        render();
+      });
+      document.getElementById('btnRot90Right').addEventListener('click', () => {
+        state.baseRotation = (state.baseRotation + 90) % 360;
+        syncControlsUI();
+        render();
+      });
+
+      rangeZoom.addEventListener('input', (e) => {
+        state.zoom = (parseInt(e.target.value, 10) || 100) / 100;
+        syncControlsUI();
+        render();
+      });
+      document.getElementById('btnZoomOut').addEventListener('click', () => {
+        state.zoom = Math.max(0.3, +(state.zoom - 0.1).toFixed(2));
+        syncControlsUI();
+        render();
+      });
+      document.getElementById('btnZoomIn').addEventListener('click', () => {
+        state.zoom = Math.min(4.0, +(state.zoom + 0.1).toFixed(2));
+        syncControlsUI();
+        render();
+      });
+
+      document.querySelectorAll('.nudge-x-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.panX += parseInt(btn.dataset.nudge, 10);
+          render();
+        });
+      });
+      document.getElementById('btnCenterX').addEventListener('click', () => {
+        state.panX = 0;
+        render();
+      });
+      document.getElementById('btnResetTransform').addEventListener('click', () => {
+        fitImageToCanvas();
+        render();
+      });
+
+      rangeOverlayAlpha.addEventListener('input', (e) => {
+        state.overlayAlpha = (parseInt(e.target.value, 10) || 50) / 100;
+        syncControlsUI();
+        render();
+      });
+
+      chkCenterLine.addEventListener('change', (e) => { state.showCenterLine = e.target.checked; render(); });
+      chkGrid.addEventListener('change', (e) => { state.showGrid = e.target.checked; render(); });
+      chkHorizon.addEventListener('change', (e) => { state.showHorizon = e.target.checked; render(); });
+      rangeHorizonY.addEventListener('input', (e) => {
+        state.horizonYRatio = (parseFloat(e.target.value) || 50) / 100;
+        syncControlsUI();
+        render();
+      });
+      rangeGridSize.addEventListener('input', (e) => {
+        state.gridSize = parseInt(e.target.value, 10) || 48;
+        render();
+      });
+
+      document.querySelectorAll('.gcolor-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.gridColor = btn.dataset.gcolor;
+          document.querySelectorAll('.gcolor-btn').forEach((b) => b.classList.remove('ring-2', 'ring-white'));
+          btn.classList.add('ring-2', 'ring-white');
+          render();
+        });
+      });
+
+      chkGrayscale.addEventListener('change', (e) => { state.grayscale = e.target.checked; render(); });
+      chkContrast.addEventListener('change', (e) => { state.highContrast = e.target.checked; render(); });
+
+      // ファイル読み込み
+      function loadImageFromFile(file) {
+        if (!file || !file.type.startsWith('image/')) {
+          showToast('画像ファイル（JPEG / PNG など）を選択してください');
+          return;
+        }
+        stopLiveCamera();
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            state.img = img;
+            state.markers = [];
+            fitImageToCanvas();
+            render();
+            showToast('写真を読み込みました。鼻筋や眉間を中心線に合わせてください');
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      document.getElementById('btnUpload').addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          loadImageFromFile(e.target.files[0]);
+          e.target.value = '';
+        }
+      });
+
+      // ドラッグ＆ドロップ
+      canvasContainer.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropOverlay.classList.remove('hidden');
+      });
+      canvasContainer.addEventListener('dragleave', () => {
+        dropOverlay.classList.add('hidden');
+      });
+      canvasContainer.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropOverlay.classList.add('hidden');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          loadImageFromFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      // サンプルボタン
+      document.getElementById('btnSample').addEventListener('click', () => {
+        stopLiveCamera();
+        state.markers = [];
+        createSampleKitImage();
+        showToast('テスト用サンプル顔パーツを読み込みました');
+      });
+
+      // 画像保存（ダウンロード）
+      document.getElementById('btnDownload').addEventListener('click', () => {
+        if (!state.img && !state.isLiveCamera) return;
+        const link = document.createElement('a');
+        link.download = `eyepaint-check-${state.mode}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast('確認用画像を保存しました');
+      });
+
+      // リアルタイムライブカメラ機能
+      function liveLoop() {
+        if (!state.isLiveCamera) return;
+        render();
+        state.liveRafId = requestAnimationFrame(liveLoop);
+      }
+
+      async function startLiveCamera() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast('この環境ではカメラ機能を利用できません。「写真を開く」をご利用ください');
+          return;
+        }
+        stopLiveCamera(false);
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: state.facingMode, width: { ideal: 1280 }, height: { ideal: 960 } },
+            audio: false
+          });
+          state.cameraStream = stream;
+          liveVideo.srcObject = stream;
+          await liveVideo.play();
+          state.isLiveCamera = true;
+          liveCameraBar.classList.remove('hidden');
+          btnCamera.classList.add('bg-rose-600/20', 'border-rose-500/50', 'text-rose-300');
+          btnCameraLabel.textContent = 'ライブ停止';
+          if (liveVideo.videoWidth > 0) {
+            fitSourceToCanvas(liveVideo.videoWidth, liveVideo.videoHeight);
+          } else {
+            liveVideo.addEventListener('loadedmetadata', () => {
+              fitSourceToCanvas(liveVideo.videoWidth, liveVideo.videoHeight);
+            }, { once: true });
+          }
+          if (state.liveRafId) cancelAnimationFrame(state.liveRafId);
+          liveLoop();
+          showToast('ライブカメラを開始しました。そのまま反転やミラーで比較できます');
+        } catch (err) {
+          stopLiveCamera(false);
+          showToast('カメラへのアクセスが拒否されたか、カメラが見つかりません');
+        }
+      }
+
+      function stopLiveCamera(rerender = true) {
+        if (state.liveRafId) {
+          cancelAnimationFrame(state.liveRafId);
+          state.liveRafId = null;
+        }
+        state.isLiveCamera = false;
+        if (state.cameraStream) {
+          state.cameraStream.getTracks().forEach((t) => t.stop());
+          state.cameraStream = null;
+        }
+        liveVideo.srcObject = null;
+        liveCameraBar.classList.add('hidden');
+        btnCamera.classList.remove('bg-rose-600/20', 'border-rose-500/50', 'text-rose-300');
+        btnCameraLabel.textContent = 'ライブカメラ';
+        if (rerender) render();
+      }
+
+      btnCamera.addEventListener('click', () => {
+        if (state.isLiveCamera) {
+          stopLiveCamera();
+          showToast('ライブカメラを終了しました');
+        } else {
+          startLiveCamera();
+        }
+      });
+      document.getElementById('btnStopCamera').addEventListener('click', () => {
+        stopLiveCamera();
+        showToast('ライブカメラを終了しました');
+      });
+      document.getElementById('btnSwitchCamera').addEventListener('click', () => {
+        state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
+        startLiveCamera();
+      });
+      document.getElementById('btnFreezeCamera').addEventListener('click', () => {
+        if (!liveVideo.videoWidth) return;
+        const cap = document.createElement('canvas');
+        cap.width = liveVideo.videoWidth;
+        cap.height = liveVideo.videoHeight;
+        cap.getContext('2d').drawImage(liveVideo, 0, 0);
+        const img = new Image();
+        img.onload = () => {
+          state.img = img;
+          stopLiveCamera(false);
+          render();
+          showToast('現在のフレームを静止画として固定しました');
+        };
+        img.src = cap.toDataURL('image/png');
+      });
+
+      // PWAアイコン＆マニフェスト動的生成（Webホスティング時にホーム画面からアプリ起動可能にする）
+      function setupPwaMeta() {
+        try {
+          const ic = document.createElement('canvas');
+          ic.width = 192;
+          ic.height = 192;
+          const g = ic.getContext('2d');
+          g.fillStyle = '#0f172a';
+          g.fillRect(0, 0, 192, 192);
+          // 瞳のモチーフ
+          g.strokeStyle = '#38bdf8';
+          g.lineWidth = 8;
+          g.beginPath();
+          g.ellipse(96, 96, 64, 42, 0, 0, Math.PI * 2);
+          g.stroke();
+          g.fillStyle = '#2563eb';
+          g.beginPath();
+          g.arc(96, 96, 26, 0, Math.PI * 2);
+          g.fill();
+          g.fillStyle = '#ffffff';
+          g.beginPath();
+          g.arc(86, 86, 8, 0, Math.PI * 2);
+          g.fill();
+          // 中心対称線
+          g.strokeStyle = '#34d399';
+          g.lineWidth = 4;
+          g.setLineDash([8, 6]);
+          g.beginPath();
+          g.moveTo(96, 18);
+          g.lineTo(96, 174);
+          g.stroke();
+
+          const iconUrl = ic.toDataURL('image/png');
+          const appleIcon = document.getElementById('appleTouchIcon');
+          if (appleIcon) appleIcon.href = iconUrl;
+
+          const manifest = {
+            name: 'アイペイント左右対称チェッカー',
+            short_name: 'アイペイント確認',
+            start_url: '.',
+            display: 'standalone',
+            background_color: '#0f172a',
+            theme_color: '#0f172a',
+            icons: [{ src: iconUrl, sizes: '192x192', type: 'image/png' }]
+          };
+          const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+          const manifestLink = document.getElementById('pwaManifest');
+          if (manifestLink) manifestLink.href = URL.createObjectURL(blob);
+        } catch (_) {}
+      }
+
+      // 初期化
+      window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('load', () => {
+        if (window.lucide) {
+          lucide.createIcons();
+        }
+        setupPwaMeta();
+        setMode('normal');
+        resizeCanvas();
+        createSampleKitImage();
+      });
+    })();
+  </script>
+</body>
+</html>
