@@ -124,6 +124,7 @@
           <button type="button" data-mode="normal" class="mode-btn px-2.5 py-1.5 rounded-md text-xs font-medium transition whitespace-nowrap cursor-pointer">通常</button>
           <button type="button" data-mode="flip" class="mode-btn px-2.5 py-1.5 rounded-md text-xs font-medium transition whitespace-nowrap cursor-pointer">左右反転</button>
           <button type="button" data-mode="overlay" class="mode-btn px-2.5 py-1.5 rounded-md text-xs font-medium transition whitespace-nowrap cursor-pointer">半透明重ね</button>
+          <button type="button" data-mode="color-overlay" class="mode-btn px-2.5 py-1.5 rounded-md text-xs font-medium transition whitespace-nowrap cursor-pointer">色分け重ね</button>
           <button type="button" data-mode="diff" class="mode-btn px-2.5 py-1.5 rounded-md text-xs font-medium transition whitespace-nowrap cursor-pointer">差分強調</button>
           <button type="button" data-mode="mirror-left" class="mode-btn px-2.5 py-1.5 rounded-md text-xs font-medium transition whitespace-nowrap cursor-pointer">左顔ミラー</button>
           <button type="button" data-mode="mirror-right" class="mode-btn px-2.5 py-1.5 rounded-md text-xs font-medium transition whitespace-nowrap cursor-pointer">右顔ミラー</button>
@@ -165,12 +166,13 @@
         </div>
 
         <!-- ライブカメラ操作バー（稼働中のみ表示） -->
-        <div id="liveCameraBar" class="hidden absolute top-3 right-3 flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-rose-500/40 backdrop-blur-sm shadow-lg z-10">
+        <div id="liveCameraBar" class="hidden absolute top-3 right-3 flex flex-wrap items-center justify-end gap-1.5 max-w-[calc(100%-1.5rem)] px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-rose-500/40 backdrop-blur-sm shadow-lg z-10">
           <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-rose-300 pr-1">
             <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
             LIVE
           </span>
-          <button id="btnSwitchCamera" type="button" class="px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 flex items-center gap-1 cursor-pointer" title="前後カメラ切替">
+          <select id="selectCameraDevice" aria-label="使用するカメラを選択" class="max-w-[130px] sm:max-w-[180px] bg-slate-800 border border-slate-700 text-[11px] text-slate-200 rounded-md px-1.5 py-1 outline-none cursor-pointer truncate" title="内蔵カメラ・外部USBカメラを選択"></select>
+          <button id="btnSwitchCamera" type="button" class="px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 flex items-center gap-1 cursor-pointer" title="次のカメラへ切替">
             <i data-lucide="refresh-cw" class="w-3 h-3"></i>
             <span class="hidden sm:inline">切替</span>
           </button>
@@ -193,11 +195,24 @@
         </div>
       </div>
 
-      <!-- オーバーレイ透明度スライダー（半透明重ねモード時のみ表示） -->
-      <div id="overlayBar" class="hidden bg-slate-900/95 border-t border-slate-800 px-4 py-2 flex items-center gap-3">
+      <!-- オーバーレイ透明度スライダー（半透明重ね・色分け重ねモード時に表示） -->
+      <div id="overlayBar" class="hidden bg-slate-900/95 border-t border-slate-800 px-4 py-2 flex flex-wrap items-center gap-3">
         <span class="text-xs font-medium text-sky-300 whitespace-nowrap">反転画像の透明度</span>
-        <input id="rangeOverlayAlpha" type="range" min="0" max="100" value="50" class="flex-1">
+        <input id="rangeOverlayAlpha" type="range" min="0" max="100" value="50" class="flex-1 min-w-[120px]">
         <span id="valOverlayAlpha" class="text-xs font-mono text-slate-300 w-10 text-right">50%</span>
+        <div id="colorLegend" class="hidden flex flex-wrap items-center gap-2.5 text-[11px] pl-2 border-l border-slate-700">
+          <label class="inline-flex items-center gap-1.5 text-slate-200 cursor-pointer" title="肌色を飛ばして下書きの線だけを別色でくっきり表示">
+            <input id="chkLineExtract" type="checkbox" checked class="accent-sky-500 w-3.5 h-3.5 cursor-pointer">
+            <span>下書き強調</span>
+          </label>
+          <select id="selectColorPair" aria-label="ラインの色分けパターン" class="bg-slate-800 border border-slate-700 text-[11px] text-slate-200 rounded px-1.5 py-0.5 outline-none cursor-pointer">
+            <option value="blue-red">元:青 / 反転:赤</option>
+            <option value="green-magenta">元:緑 / 反転:赤紫</option>
+            <option value="cyan-orange">元:水色 / 反転:橙</option>
+          </select>
+          <span class="inline-flex items-center gap-1 text-slate-300"><span id="dotColorA" class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>元</span>
+          <span class="inline-flex items-center gap-1 text-slate-300"><span id="dotColorB" class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>反転</span>
+        </div>
       </div>
     </section>
 
@@ -374,6 +389,8 @@
         horizonYRatio: 0.5,
         grayscale: false,
         highContrast: false,
+        lineExtract: true,
+        colorPair: 'blue-red',
         markerMode: false,
         markers: [], // { nx, ny } キャンバス中心からの相対オフセット（スケール前基準ではなく画像上座標で保持）
         isDragging: false,
@@ -383,6 +400,8 @@
         startPanY: 0,
         facingMode: 'environment',
         cameraStream: null,
+        cameraDevices: [],
+        selectedDeviceId: '',
         isLiveCamera: false,
         liveRafId: null
       };
@@ -418,6 +437,7 @@
 
       const liveVideo = document.getElementById('liveVideo');
       const liveCameraBar = document.getElementById('liveCameraBar');
+      const selectCameraDevice = document.getElementById('selectCameraDevice');
       const btnCamera = document.getElementById('btnCamera');
       const btnCameraLabel = document.getElementById('btnCameraLabel');
 
@@ -631,6 +651,10 @@
       const workCtx = workCanvas.getContext('2d');
       const flipCanvas = document.createElement('canvas');
       const flipCtx = flipCanvas.getContext('2d');
+      const tintCanvasA = document.createElement('canvas');
+      const tintCtxA = tintCanvasA.getContext('2d');
+      const tintCanvasB = document.createElement('canvas');
+      const tintCtxB = tintCanvasB.getContext('2d');
 
       function render() {
         const rect = canvasContainer.getBoundingClientRect();
@@ -652,6 +676,10 @@
           workCanvas.height = Math.floor(h);
           flipCanvas.width = Math.floor(w);
           flipCanvas.height = Math.floor(h);
+          tintCanvasA.width = Math.floor(w);
+          tintCanvasA.height = Math.floor(h);
+          tintCanvasB.width = Math.floor(w);
+          tintCanvasB.height = Math.floor(h);
         }
 
         // フィルター文字列
@@ -690,6 +718,43 @@
           ctx.save();
           ctx.globalAlpha = state.overlayAlpha;
           ctx.drawImage(flipCanvas, 0, 0, w, h);
+          ctx.restore();
+        } else if (effectiveMode === 'color-overlay') {
+          const pairs = {
+            'blue-red': ['#0284c7', '#e11d48'],
+            'green-magenta': ['#059669', '#db2777'],
+            'cyan-orange': ['#0891b2', '#ea580c']
+          };
+          const [colA, colB] = pairs[state.colorPair] || pairs['blue-red'];
+          const cw = tintCanvasA.width;
+          const ch = tintCanvasA.height;
+          const extractFilter = state.lineExtract ? 'grayscale(100%) contrast(175%) brightness(115%)' : 'none';
+
+          tintCtxA.clearRect(0, 0, cw, ch);
+          tintCtxA.save();
+          tintCtxA.globalCompositeOperation = 'source-over';
+          tintCtxA.filter = extractFilter;
+          tintCtxA.drawImage(workCanvas, 0, 0);
+          tintCtxA.restore();
+          tintCtxA.globalCompositeOperation = 'screen';
+          tintCtxA.fillStyle = colA;
+          tintCtxA.fillRect(0, 0, cw, ch);
+
+          tintCtxB.clearRect(0, 0, cw, ch);
+          tintCtxB.save();
+          tintCtxB.globalCompositeOperation = 'source-over';
+          tintCtxB.filter = extractFilter;
+          tintCtxB.drawImage(flipCanvas, 0, 0);
+          tintCtxB.restore();
+          tintCtxB.globalCompositeOperation = 'screen';
+          tintCtxB.fillStyle = colB;
+          tintCtxB.fillRect(0, 0, cw, ch);
+
+          ctx.drawImage(tintCanvasA, 0, 0, w, h);
+          ctx.save();
+          ctx.globalCompositeOperation = 'multiply';
+          ctx.globalAlpha = state.overlayAlpha;
+          ctx.drawImage(tintCanvasB, 0, 0, w, h);
           ctx.restore();
         } else if (effectiveMode === 'diff') {
           ctx.drawImage(workCanvas, 0, 0, w, h);
@@ -852,6 +917,7 @@
         'normal': '通常表示',
         'flip': '左右反転',
         'overlay': '半透明重ね比較',
+        'color-overlay': '色分け重ね（青:元画像 / 赤:反転画像）',
         'diff': '差分ハイライト（ズレが明るく表示）',
         'mirror-left': '左顔ミラー（左を右へコピー）',
         'mirror-right': '右顔ミラー（右を左へコピー）'
@@ -867,7 +933,8 @@
           btn.classList.toggle('text-slate-300', !active);
           btn.classList.toggle('hover:bg-slate-700', !active);
         });
-        overlayBar.classList.toggle('hidden', newMode !== 'overlay');
+        overlayBar.classList.toggle('hidden', newMode !== 'overlay' && newMode !== 'color-overlay');
+        document.getElementById('colorLegend').classList.toggle('hidden', newMode !== 'color-overlay');
         modeBadgeText.textContent = state.holdFlip ? '一時反転中 (Space)' : modeLabels[newMode];
         render();
       }
@@ -1061,6 +1128,22 @@
 
       chkGrayscale.addEventListener('change', (e) => { state.grayscale = e.target.checked; render(); });
       chkContrast.addEventListener('change', (e) => { state.highContrast = e.target.checked; render(); });
+      document.getElementById('chkLineExtract').addEventListener('change', (e) => {
+        state.lineExtract = e.target.checked;
+        render();
+      });
+      document.getElementById('selectColorPair').addEventListener('change', (e) => {
+        state.colorPair = e.target.value;
+        const dotMap = {
+          'blue-red': ['bg-sky-500', 'bg-rose-500'],
+          'green-magenta': ['bg-emerald-500', 'bg-pink-500'],
+          'cyan-orange': ['bg-cyan-500', 'bg-orange-500']
+        };
+        const [clsA, clsB] = dotMap[state.colorPair] || dotMap['blue-red'];
+        document.getElementById('dotColorA').className = `w-2.5 h-2.5 rounded-full ${clsA}`;
+        document.getElementById('dotColorB').className = `w-2.5 h-2.5 rounded-full ${clsB}`;
+        render();
+      });
 
       // ファイル読み込み
       function loadImageFromFile(file) {
@@ -1133,17 +1216,60 @@
         state.liveRafId = requestAnimationFrame(liveLoop);
       }
 
-      async function startLiveCamera() {
+      async function refreshCameraList(activeTrack) {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+        try {
+          const devices = await navigator.mediaDevices.enumerateDevices();
+          const videoDevices = devices.filter((d) => d.kind === 'videoinput');
+          state.cameraDevices = videoDevices;
+
+          const activeDeviceId = activeTrack && activeTrack.getSettings ? activeTrack.getSettings().deviceId : '';
+          if (activeDeviceId) state.selectedDeviceId = activeDeviceId;
+
+          selectCameraDevice.innerHTML = '';
+          videoDevices.forEach((dev, idx) => {
+            const opt = document.createElement('option');
+            opt.value = dev.deviceId;
+            opt.textContent = dev.label || `カメラ ${idx + 1}`;
+            selectCameraDevice.appendChild(opt);
+          });
+
+          if (state.selectedDeviceId && videoDevices.some((d) => d.deviceId === state.selectedDeviceId)) {
+            selectCameraDevice.value = state.selectedDeviceId;
+          }
+          selectCameraDevice.classList.toggle('hidden', videoDevices.length === 0);
+        } catch (_) {}
+      }
+
+      async function startLiveCamera(deviceId) {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
           showToast('この環境ではカメラ機能を利用できません。「写真を開く」をご利用ください');
           return;
         }
+        const targetId = deviceId !== undefined ? deviceId : state.selectedDeviceId;
         stopLiveCamera(false);
         try {
-          const stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: state.facingMode, width: { ideal: 1280 }, height: { ideal: 960 } },
-            audio: false
-          });
+          let stream;
+          if (targetId) {
+            try {
+              stream = await navigator.mediaDevices.getUserMedia({
+                video: { deviceId: { exact: targetId }, width: { ideal: 1280 }, height: { ideal: 960 } },
+                audio: false
+              });
+            } catch (_) {
+              state.selectedDeviceId = '';
+              stream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: state.facingMode, width: { ideal: 1280 }, height: { ideal: 960 } },
+                audio: false
+              });
+            }
+          } else {
+            stream = await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: state.facingMode, width: { ideal: 1280 }, height: { ideal: 960 } },
+              audio: false
+            });
+          }
+
           state.cameraStream = stream;
           liveVideo.srcObject = stream;
           await liveVideo.play();
@@ -1151,6 +1277,10 @@
           liveCameraBar.classList.remove('hidden');
           btnCamera.classList.add('bg-rose-600/20', 'border-rose-500/50', 'text-rose-300');
           btnCameraLabel.textContent = 'ライブ停止';
+
+          const track = stream.getVideoTracks()[0];
+          await refreshCameraList(track);
+
           if (liveVideo.videoWidth > 0) {
             fitSourceToCanvas(liveVideo.videoWidth, liveVideo.videoHeight);
           } else {
@@ -1160,7 +1290,7 @@
           }
           if (state.liveRafId) cancelAnimationFrame(state.liveRafId);
           liveLoop();
-          showToast('ライブカメラを開始しました。そのまま反転やミラーで比較できます');
+          showToast('ライブカメラを開始しました。外部カメラは右上のリストから切替できます');
         } catch (err) {
           stopLiveCamera(false);
           showToast('カメラへのアクセスが拒否されたか、カメラが見つかりません');
@@ -1196,9 +1326,28 @@
         stopLiveCamera();
         showToast('ライブカメラを終了しました');
       });
+      selectCameraDevice.addEventListener('change', (e) => {
+        state.selectedDeviceId = e.target.value;
+        startLiveCamera(state.selectedDeviceId);
+      });
+      if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+        navigator.mediaDevices.addEventListener('devicechange', () => {
+          if (state.isLiveCamera && state.cameraStream) {
+            refreshCameraList(state.cameraStream.getVideoTracks()[0]);
+          }
+        });
+      }
       document.getElementById('btnSwitchCamera').addEventListener('click', () => {
-        state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
-        startLiveCamera();
+        if (state.cameraDevices.length > 1) {
+          const curIdx = state.cameraDevices.findIndex((d) => d.deviceId === state.selectedDeviceId);
+          const nextIdx = (curIdx + 1) % state.cameraDevices.length;
+          state.selectedDeviceId = state.cameraDevices[nextIdx].deviceId;
+          startLiveCamera(state.selectedDeviceId);
+        } else {
+          state.selectedDeviceId = '';
+          state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
+          startLiveCamera('');
+        }
       });
       document.getElementById('btnFreezeCamera').addEventListener('click', () => {
         if (!liveVideo.videoWidth) return;
